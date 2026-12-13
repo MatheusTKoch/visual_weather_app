@@ -30,4 +30,45 @@ describe('SearchBar', () => {
     expect(wrapper.emitted('localizar')).toEqual([[]])
     expect(wrapper.emitted('buscar')).toBeUndefined()
   })
+
+  it('desativa os dois botões e troca só o texto da ação clicada', async () => {
+    const wrapper = mount(SearchBar)
+    await wrapper.get('input').setValue('Porto Alegre')
+    await wrapper.get('form').trigger('submit')
+
+    const search = wrapper.get('button[type="submit"]')
+    const locate = wrapper.get('button[type="button"]')
+    expect(search.text()).toBe(copy.searchBusy)
+    expect(locate.text()).toBe(copy.locateButton)
+    expect(search.attributes('disabled')).toBeDefined()
+    expect(locate.attributes('disabled')).toBeDefined()
+    expect(wrapper.get('form').attributes('aria-busy')).toBe('true')
+
+    await locate.trigger('click')
+    expect(wrapper.emitted('localizar')).toBeUndefined()
+
+    await wrapper.setProps({ busy: true })
+    await wrapper.setProps({ busy: false })
+    expect(search.text()).toBe(copy.searchButton)
+    expect(locate.text()).toBe(copy.locateButton)
+    expect(search.attributes('disabled')).toBeUndefined()
+    expect(locate.attributes('disabled')).toBeUndefined()
+  })
+
+  it('localizar em andamento troca o texto desse botão e bloqueia a busca', async () => {
+    const wrapper = mount(SearchBar, { props: { busy: true } })
+    const search = wrapper.get('button[type="submit"]')
+    const locate = wrapper.get('button[type="button"]')
+    expect(search.text()).toBe(copy.searchButton)
+    expect(locate.text()).toBe(copy.locateButton)
+    expect(search.attributes('disabled')).toBeDefined()
+    expect(locate.attributes('disabled')).toBeDefined()
+
+    await wrapper.setProps({ busy: false })
+    await locate.trigger('click')
+    expect(wrapper.emitted('localizar')).toEqual([[]])
+    expect(locate.text()).toBe(copy.locateBusy)
+    expect(search.text()).toBe(copy.searchButton)
+    expect(search.attributes('disabled')).toBeDefined()
+  })
 })

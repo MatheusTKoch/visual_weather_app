@@ -63,8 +63,60 @@ const NIGHT_GROUND: Record<SceneKind, string> = {
   storm: '#12161c',
 }
 
+const DAY_ZENITH: Record<SceneKind, string> = {
+  clear: '#1d6ec8',
+  'partly-cloudy': '#5d88b4',
+  cloudy: '#6e7c8c',
+  fog: '#aeb6bd',
+  drizzle: '#6d8aa3',
+  rain: '#5d758c',
+  snow: '#c5d4e4',
+  storm: '#3a4658',
+}
+
+const NIGHT_ZENITH: Record<SceneKind, string> = {
+  clear: '#04060f',
+  'partly-cloudy': '#070b16',
+  cloudy: '#0c1018',
+  fog: '#1a2028',
+  drizzle: '#0a1018',
+  rain: '#080e14',
+  snow: '#101722',
+  storm: '#06080e',
+}
+
+const DAY_HORIZON: Record<SceneKind, string> = {
+  clear: '#d7f3ff',
+  'partly-cloudy': '#e7eef5',
+  cloudy: '#d5dbe3',
+  fog: '#e4e8ec',
+  drizzle: '#d5e0e8',
+  rain: '#c5d0da',
+  snow: '#f7fafc',
+  storm: '#9aa6b4',
+}
+
+const NIGHT_HORIZON: Record<SceneKind, string> = {
+  clear: '#1a2744',
+  'partly-cloudy': '#243044',
+  cloudy: '#2a3140',
+  fog: '#3e4650',
+  drizzle: '#243444',
+  rain: '#1c2836',
+  snow: '#334052',
+  storm: '#161c28',
+}
+
 export function skyColor(kind: SceneKind, isDay: boolean): string {
   return isDay ? DAY_SKY[kind] : NIGHT_SKY[kind]
+}
+
+export function skyZenith(kind: SceneKind, isDay: boolean): string {
+  return isDay ? DAY_ZENITH[kind] : NIGHT_ZENITH[kind]
+}
+
+export function skyHorizon(kind: SceneKind, isDay: boolean): string {
+  return isDay ? DAY_HORIZON[kind] : NIGHT_HORIZON[kind]
 }
 
 export function groundColor(kind: SceneKind, isDay: boolean): string {

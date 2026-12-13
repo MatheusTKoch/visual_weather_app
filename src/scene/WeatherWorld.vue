@@ -108,5 +108,5 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <Stars v-if="!scene.isDay" :count="1400" :size="0.55" :radius="70" :depth="18" />
+  <Stars v-if="!scene.isDay" :count="900" :size="0.4" :radius="80" :depth="20" />
 </template>

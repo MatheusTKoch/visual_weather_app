@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { copy } from '@/domain/copy'
+import { formatDecimal } from '@/domain/format'
 import { sceneLabel, windCardinal } from '@/domain/weather'
 import type { DailyPoint, ScreenStatus, WeatherSnapshot } from '@/domain/weather'
 
@@ -60,7 +61,11 @@ function clock(value: string): string {
 }
 
 function formatTemperature(value: number): string {
-  return `${value.toFixed(1)} °C`
+  return `${formatDecimal(value, 1)} °C`
+}
+
+function formatMeasure(value: number, digits = 1): string {
+  return formatDecimal(value, digits)
 }
 </script>
 
@@ -87,13 +92,13 @@ function formatTemperature(value: number): string {
         <div>
           <dt>Vento</dt>
           <dd>
-            {{ details.current.windSpeed }} km/h
+            {{ formatMeasure(details.current.windSpeed) }} km/h
             {{ windCardinal(details.current.windDirection) }}
           </dd>
         </div>
         <div>
           <dt>Precipitação</dt>
-          <dd>{{ details.current.precipitation }} mm</dd>
+          <dd>{{ formatMeasure(details.current.precipitation) }} mm</dd>
         </div>
         <template v-if="todayForecast">
           <div>
@@ -125,7 +130,7 @@ function formatTemperature(value: number): string {
             <span>{{ formatTemperature(day.tempMax) }}</span>
             <span>{{ formatTemperature(day.tempMin) }}</span>
             <span>{{ day.precipitationProbability }}%</span>
-            <span v-if="day.uvIndex !== null">UV {{ day.uvIndex }}</span>
+            <span v-if="day.uvIndex !== null">UV {{ formatMeasure(day.uvIndex, 2) }}</span>
             <span>{{ sceneLabel(day.scene) }}</span>
           </li>
         </ul>
@@ -186,9 +191,28 @@ dd {
   display: flex;
   gap: 0.75rem;
   overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-behavior: smooth;
+  overscroll-behavior-x: contain;
+  padding-bottom: 0.4rem;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
 }
 
-.hours li,
+.hours li {
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  min-width: 3.4rem;
+  padding: 0.35rem 0.4rem;
+  border-radius: 0.65rem;
+  background: rgba(255, 255, 255, 0.08);
+  white-space: nowrap;
+}
+
 .days li {
   display: flex;
   gap: 0.5rem;

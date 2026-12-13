@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { TresCanvas } from '@tresjs/core'
 import type { SceneView } from '../domain/weather'
-import { skyColor } from './sceneLook'
+import { skyHorizon } from './sceneLook'
 import { hasWebGL } from './webgl'
 import WeatherWorld from './WeatherWorld.vue'
 
@@ -13,7 +13,7 @@ const props = defineProps<{
 
 const webgl = hasWebGL()
 const showCanvas = computed(() => webgl && props.forceFallback !== true)
-const clearColor = computed(() => skyColor(props.scene.kind, props.scene.isDay))
+const clearColor = computed(() => skyHorizon(props.scene.kind, props.scene.isDay))
 const dpr: [number, number] = [1, 2]
 </script>
 
@@ -37,10 +37,20 @@ const dpr: [number, number] = [1, 2]
 
 <style>
 .weather-canvas {
-  position: absolute;
+  position: fixed;
+  z-index: 0;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
   overflow: hidden;
   pointer-events: none;
+}
+
+.weather-canvas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .weather-canvas [data-fallback] {

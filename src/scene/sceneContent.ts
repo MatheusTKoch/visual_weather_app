@@ -1,23 +1,33 @@
 import {
+  AdditiveBlending,
+  NormalBlending,
   AmbientLight,
+  BackSide,
+  BufferAttribute,
   BufferGeometry,
+  CanvasTexture,
+  Color,
   DirectionalLight,
   FogExp2,
   Float32BufferAttribute,
   Group,
   Mesh,
   MeshBasicMaterial,
-  MeshLambertMaterial,
   Object3D,
   PlaneGeometry,
   PointLight,
   Points,
   PointsMaterial,
+  ShaderMaterial,
   SphereGeometry,
+  Sprite,
+  SpriteMaterial,
+  SRGBColorSpace,
   type Material,
+  type Texture,
 } from 'three'
 import type { SceneKind, SceneView } from '../domain/weather'
-import { groundColor, precipitationCount, showsClouds, showsSun } from './sceneLook'
+import { groundColor, precipitationCount, showsClouds, showsSun, skyHorizon, skyZenith } from './sceneLook'
 
 const MIN_FLASH_GAP_MS = 4000
 const MIN_FLASH_MS = 100
@@ -46,6 +56,8 @@ export function createSceneContent(
   const materials = new Set<Material>()
   const cloudBases = new Map<Object3D, number>()
 
+  objects.push(createSky(kind, isDay, geometries, materials))
+
   const ambient = new AmbientLight(0xffffff, ambientIntensity(kind, isDay))
   ambient.name = 'ambient'
   objects.push(ambient)
@@ -62,14 +74,7 @@ export function createSceneContent(
     objects.push(overcast.target)
   }
 
-  const groundMaterial = trackMaterial(
-    materials,
-    new MeshLambertMaterial({ color: groundColor(kind, isDay) }),
-  )
-  const ground = new Mesh(trackGeometry(geometries, new PlaneGeometry(90, 90)), groundMaterial)
-  ground.name = 'ground'
-  ground.rotation.x = -Math.PI / 2
-  objects.push(ground)
+  objects.push(createGround(kind, isDay, geometries, materials))
 
   if (showsClouds(kind, scene.cloudCover)) {
     objects.push(createClouds(kind, scene.cloudCover, isDay, geometries, materials, cloudBases))
@@ -161,19 +166,99 @@ function ambientIntensity(kind: SceneKind, isDay: boolean): number {
   return 0.58
 }
 
+function createSky(
+  kind: SceneKind,
+  isDay: boolean,
+  geometries: Set<BufferGeometry>,
+  materials: Set<Material>,
+): Mesh {
+  const material = trackMaterial(
+    materials,
+    new ShaderMaterial({
+      side: BackSide,
+      depthWrite: false,
+      fog: false,
+      uniforms: {
+        zenith: { value: new Color(skyZenith(kind, isDay)) },
+        horizon: { value: new Color(skyHorizon(kind, isDay)) },
+      },
+      vertexShader: `
+        varying float vHeight;
+        void main() {
+          vec4 world = modelMatrix * vec4(position, 1.0);
+          vHeight = normalize(world.xyz).y;
+          gl_Position = projectionMatrix * viewMatrix * world;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 zenith;
+        uniform vec3 horizon;
+        varying float vHeight;
+        void main() {
+          float t = smoothstep(-0.05, 0.55, vHeight);
+          gl_FragColor = vec4(mix(horizon, zenith, t), 1.0);
+        }
+      `,
+    }),
+  )
+  const sky = new Mesh(trackGeometry(geometries, new SphereGeometry(80, 24, 16)), material)
+  sky.name = 'sky'
+  sky.frustumCulled = false
+  sky.renderOrder = -1
+  return sky
+}
+
+function createGround(
+  kind: SceneKind,
+  isDay: boolean,
+  geometries: Set<BufferGeometry>,
+  materials: Set<Material>,
+): Mesh {
+  const geometry = trackGeometry(geometries, new PlaneGeometry(140, 90, 1, 18))
+  const position = geometry.attributes.position
+  if (position == null) {
+    throw new Error('O chão não tem posição.')
+  }
+  const colors = new Float32Array(position.count * 3)
+  const near = new Color(groundColor(kind, isDay))
+  const far = new Color(skyHorizon(kind, isDay))
+  const color = new Color()
+  for (let index = 0; index < position.count; index += 1) {
+    const height = position.getY(index)
+    const blend = Math.min(1, Math.max(0, (height + 45) / 90))
+    color.copy(near).lerp(far, blend * blend)
+    colors[index * 3] = color.r
+    colors[index * 3 + 1] = color.g
+    colors[index * 3 + 2] = color.b
+  }
+  geometry.setAttribute('color', new BufferAttribute(colors, 3))
+  const ground = new Mesh(
+    geometry,
+    trackMaterial(materials, new MeshBasicMaterial({ vertexColors: true })),
+  )
+  ground.name = 'ground'
+  ground.rotation.x = -Math.PI / 2
+  ground.position.y = -0.15
+  return ground
+}
+
 function createSun(geometries: Set<BufferGeometry>, materials: Set<Material>): DirectionalLight {
-  const light = new DirectionalLight(0xffe0b0, 1.7)
+  const light = new DirectionalLight(0xfff1d0, 1.35)
   light.name = 'sun-light'
   light.position.set(7, 9, -6)
-  light.add(createDisc(geometries, materials, 'sun-disc', 0.7, 0xffd27a))
+  light.add(createDisc(geometries, materials, 'sun-disc', 0.55, 0xfff3c4))
+  const glowMap = sunGlowTexture()
+  if (glowMap) light.add(softSprite(materials, glowMap, 0xffe2a0, 7.5, AdditiveBlending, 0.9, 1))
   return light
 }
 
 function createMoon(geometries: Set<BufferGeometry>, materials: Set<Material>): DirectionalLight {
-  const light = new DirectionalLight(0xc5d4ff, 0.22)
+  const light = new DirectionalLight(0xc5d4ff, 0.28)
   light.name = 'moon-light'
   light.position.set(-7, 8, -6)
-  light.add(createDisc(geometries, materials, 'moon-disc', 0.45, 0xe4ebff))
+  light.add(createDisc(geometries, materials, 'moon-disc', 0.38, 0xf4f7ff))
+  const glowMap = moonGlowTexture()
+  if (glowMap) light.add(softSprite(materials, glowMap, 0xd5e2ff, 3.2, AdditiveBlending, 0.45, 1))
   return light
 }
 
@@ -202,34 +287,46 @@ function createClouds(
 ): Group {
   const group = new Group()
   group.name = 'clouds'
-  const geometry = trackGeometry(geometries, new SphereGeometry(1, 7, 5))
-  const material = trackMaterial(
-    materials,
-    new MeshLambertMaterial({
-      color: isDay ? 0xf3f6f8 : 0xb7c0cc,
-      transparent: true,
-      opacity: kind === 'fog' ? 0.28 : 0.42 + Math.min(Math.max(cloudCover, 0), 100) / 280,
-      depthWrite: false,
-    }),
-  )
-  const puffCount = Math.min(8, (kind === 'partly-cloudy' ? 3 : 5) + Math.round(Math.min(cloudCover, 100) / 34))
-  const lobes: ReadonlyArray<readonly [number, number, number, number]> = [
-    [0, 0, 0, 1],
-    [0.85, 0.12, 0.08, 0.72],
-    [-0.75, 0.05, 0.12, 0.64],
-    [0.2, 0.38, -0.04, 0.52],
+  const texture = cloudTexture()
+  const tint = isDay ? 0xf7f9fb : 0xc5ced8
+  const cover = Math.min(Math.max(cloudCover, 0), 100)
+  const opacity = kind === 'fog' ? 0.28 : 0.55 + cover / 320
+  const puffCount = Math.min(5, (kind === 'partly-cloudy' ? 3 : 4) + Math.round(cover / 50))
+  const lobes: ReadonlyArray<readonly [number, number, number]> = [
+    [0, 0.1, 1],
+    [1.7, 0.05, 0.72],
+    [-1.55, 0, 0.68],
   ]
 
   for (let puffIndex = 0; puffIndex < puffCount; puffIndex += 1) {
     const puff = new Group()
-    const origin = -11 + unit(puffIndex + 1) * 22
-    puff.position.set(origin, 5.4 + unit(puffIndex + 5) * 2.4, -2 - unit(puffIndex + 9) * 6)
+    const origin = -12 + unit(puffIndex + 1) * 24
+    puff.position.set(origin, 6.2 + unit(puffIndex + 5) * 1.6, -6 - unit(puffIndex + 9) * 8)
     bases.set(puff, origin)
 
-    for (const [offsetX, offsetY, offsetZ, scale] of lobes) {
-      const lobe = new Mesh(geometry, material)
-      lobe.position.set(offsetX, offsetY, offsetZ)
-      lobe.scale.set(scale * 1.35, scale * 0.72, scale)
+    for (const [offsetX, offsetY, scale] of lobes) {
+      const sprite = texture
+        ? softSprite(materials, texture, tint, 6.4 * scale, NormalBlending, opacity, 0.55)
+        : null
+      if (sprite) {
+        sprite.position.set(offsetX, offsetY, 0)
+        puff.add(sprite)
+        continue
+      }
+      const lobe = new Mesh(
+        trackGeometry(geometries, new SphereGeometry(1, 10, 8)),
+        trackMaterial(
+          materials,
+          new MeshBasicMaterial({
+            color: tint,
+            transparent: true,
+            opacity,
+            depthWrite: false,
+          }),
+        ),
+      )
+      lobe.position.set(offsetX, offsetY, 0)
+      lobe.scale.set(scale * 2.4, scale * 0.7, scale * 1.2)
       puff.add(lobe)
     }
 
@@ -260,13 +357,15 @@ function createPrecipitation(
   geometry.setAttribute('position', attribute)
   const coords = attribute.array as Float32Array
   const snow = kind === 'snow'
+  const streak = snow ? snowTexture() : rainTexture()
   const material = trackMaterial(
     materials,
     new PointsMaterial({
-      color: snow ? 0xf7fbff : 0xd5e2ee,
-      size: snow ? 0.22 : kind === 'drizzle' ? 0.07 : 0.1,
+      color: snow ? 0xf7fbff : 0xe7eef6,
+      map: streak ?? undefined,
+      size: snow ? 0.72 : kind === 'drizzle' ? 0.42 : 1.15,
       transparent: true,
-      opacity: snow ? 0.92 : 0.78,
+      opacity: snow ? 0.85 : 0.72,
       depthWrite: false,
       sizeAttenuation: true,
     }),
@@ -317,32 +416,159 @@ function createFlash(
   const material = trackMaterial(
     materials,
     new MeshBasicMaterial({
-      color: 0xffffff,
+      color: 0xf4f7ff,
+      map: sunGlowTexture() ?? undefined,
       transparent: true,
       opacity: 0,
       depthWrite: false,
-      depthTest: false,
+      blending: AdditiveBlending,
       toneMapped: false,
     }),
   )
-  const mesh = new Mesh(trackGeometry(geometries, new PlaneGeometry(30, 18)), material)
+  const mesh = new Mesh(trackGeometry(geometries, new PlaneGeometry(16, 16)), material)
   mesh.name = 'flash'
-  mesh.position.set(0, 4.2, 5)
+  mesh.position.set(-1, 6.4, -2)
   mesh.visible = false
-  mesh.renderOrder = 10
+  mesh.renderOrder = 3
 
-  const light = new PointLight(0xffffff, 0, 36, 1.5)
+  const light = new PointLight(0xe8eeff, 0, 24, 1.2)
   light.name = 'flash-light'
-  light.position.set(0, 8, 6)
+  light.position.set(-1, 7, -4)
 
   return {
     mesh,
     light,
     setActive(active: boolean) {
       mesh.visible = active
-      material.opacity = active ? 0.9 : 0
-      light.intensity = active ? 14 : 0
+      material.opacity = active ? 0.95 : 0
+      light.intensity = active ? 4 : 0
     },
+  }
+}
+
+function softSprite(
+  materials: Set<Material>,
+  texture: Texture,
+  color: number,
+  size: number,
+  blending: SpriteMaterial['blending'] = NormalBlending,
+  opacity = 1,
+  aspect = 0.62,
+): Sprite {
+  const material = trackMaterial(
+    materials,
+    new SpriteMaterial({
+      map: texture,
+      color,
+      transparent: true,
+      opacity,
+      depthWrite: false,
+      blending,
+      toneMapped: false,
+      fog: true,
+    }),
+  )
+  const sprite = new Sprite(material)
+  sprite.scale.set(size, size * aspect, 1)
+  return sprite
+}
+
+let cloudMap: CanvasTexture | null | undefined
+let rainMap: CanvasTexture | null | undefined
+let snowMap: CanvasTexture | null | undefined
+let sunMap: CanvasTexture | null | undefined
+let moonMap: CanvasTexture | null | undefined
+
+function cloudTexture(): CanvasTexture | null {
+  cloudMap ??= paintTexture(128, 64, (ctx) => {
+    const puffs: ReadonlyArray<readonly [number, number, number]> = [
+      [42, 36, 26],
+      [68, 28, 30],
+      [94, 36, 22],
+      [64, 40, 24],
+    ]
+    for (const [x, y, radius] of puffs) {
+      const gradient = ctx.createRadialGradient(x, y, radius * 0.15, x, y, radius)
+      gradient.addColorStop(0, 'rgba(255,255,255,0.85)')
+      gradient.addColorStop(0.5, 'rgba(255,255,255,0.28)')
+      gradient.addColorStop(1, 'rgba(255,255,255,0)')
+      ctx.fillStyle = gradient
+      ctx.beginPath()
+      ctx.arc(x, y, radius, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  })
+  return cloudMap
+}
+
+function rainTexture(): CanvasTexture | null {
+  rainMap ??= paintTexture(32, 64, (ctx) => {
+    const gradient = ctx.createLinearGradient(0, 0, 0, 64)
+    gradient.addColorStop(0, 'rgba(255,255,255,0)')
+    gradient.addColorStop(0.18, 'rgba(226,236,255,0.2)')
+    gradient.addColorStop(0.5, 'rgba(255,255,255,0.95)')
+    gradient.addColorStop(0.82, 'rgba(226,236,255,0.2)')
+    gradient.addColorStop(1, 'rgba(255,255,255,0)')
+    ctx.fillStyle = gradient
+    ctx.fillRect(12, 0, 8, 64)
+  })
+  return rainMap
+}
+
+function snowTexture(): CanvasTexture | null {
+  snowMap ??= paintTexture(32, 32, (ctx) => {
+    const gradient = ctx.createRadialGradient(16, 16, 1, 16, 16, 15)
+    gradient.addColorStop(0, 'rgba(255,255,255,0.95)')
+    gradient.addColorStop(0.45, 'rgba(255,255,255,0.35)')
+    gradient.addColorStop(1, 'rgba(255,255,255,0)')
+    ctx.fillStyle = gradient
+    ctx.fillRect(0, 0, 32, 32)
+  })
+  return snowMap
+}
+
+function sunGlowTexture(): CanvasTexture | null {
+  sunMap ??= paintTexture(64, 64, (ctx) => {
+    const gradient = ctx.createRadialGradient(32, 32, 2, 32, 32, 32)
+    gradient.addColorStop(0, 'rgba(255,248,220,0.95)')
+    gradient.addColorStop(0.25, 'rgba(255,214,120,0.45)')
+    gradient.addColorStop(1, 'rgba(255,214,120,0)')
+    ctx.fillStyle = gradient
+    ctx.fillRect(0, 0, 64, 64)
+  })
+  return sunMap
+}
+
+function moonGlowTexture(): CanvasTexture | null {
+  moonMap ??= paintTexture(64, 64, (ctx) => {
+    const gradient = ctx.createRadialGradient(32, 32, 4, 32, 32, 30)
+    gradient.addColorStop(0, 'rgba(244,247,255,0.8)')
+    gradient.addColorStop(0.4, 'rgba(210,220,255,0.25)')
+    gradient.addColorStop(1, 'rgba(210,220,255,0)')
+    ctx.fillStyle = gradient
+    ctx.fillRect(0, 0, 64, 64)
+  })
+  return moonMap
+}
+
+function paintTexture(
+  width: number,
+  height: number,
+  paint: (ctx: CanvasRenderingContext2D) => void,
+): CanvasTexture | null {
+  if (typeof document === 'undefined') return null
+  try {
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d')
+    if (ctx == null || typeof ctx.createRadialGradient !== 'function') return null
+    paint(ctx)
+    const texture = new CanvasTexture(canvas)
+    texture.colorSpace = SRGBColorSpace
+    return texture
+  } catch {
+    return null
   }
 }
 

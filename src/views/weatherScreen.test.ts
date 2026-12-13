@@ -275,6 +275,30 @@ describe('weatherScreen', () => {
     expect(screen.snapshot).toEqual(snapshot)
   })
 
+  it('geo=1 consulta a localização e o reset volta ao início', async () => {
+    const api = services()
+    const snapshot = portoAlegre(copy.locateName)
+    vi.mocked(api.fetchWeatherByCoords).mockResolvedValue(snapshot)
+    const geo: GeoClient = {
+      getCurrentPosition(success) {
+        success({ coords: { latitude: -30.03, longitude: -51.23 } })
+      },
+    }
+    const screen = createWeatherScreen(api, geo)
+
+    await screen.applyRoute({ cidade: 'Porto Alegre', geo: '1' })
+
+    expect(api.searchPlaces).not.toHaveBeenCalled()
+    expect(api.fetchWeatherByCoords).toHaveBeenCalledOnce()
+    expect(screen.status).toBe('ready')
+
+    screen.reset()
+
+    expect(screen.status).toBe('idle')
+    expect(screen.snapshot).toBeNull()
+    expect(screen.errorMessage).toBeNull()
+  })
+
   it('atualiza reducedMotion quando a media query muda e assume false sem matchMedia', () => {
     const listeners = new Set<() => void>()
     let matches = false

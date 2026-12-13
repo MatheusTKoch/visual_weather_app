@@ -149,8 +149,37 @@ describe('HomeView', () => {
     expect(router.currentRoute.value.fullPath).toBe(`/resultado/${encodeURIComponent('São Paulo')}`)
     expect(searchPlaces).toHaveBeenCalledWith('São Paulo')
     expect(fetchWeather).toHaveBeenCalledWith(snapshot.place)
-    expect(wrapper.text()).toContain('21.2')
+    expect(wrapper.text()).toContain('21,2')
     expect(wrapper.text()).toContain('Porto Alegre')
+  })
+
+  it('deixa buscar e localizar desativados enquanto a consulta não termina', async () => {
+    let releaseSearch: (places: ReturnType<typeof portoAlegre>['place'][]) => void = () => {}
+    searchPlaces.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          releaseSearch = resolve
+        }),
+    )
+    const { wrapper } = await mountAt('/')
+    await wrapper.get('input').setValue('Curitiba')
+    await wrapper.get('form').trigger('submit')
+
+    const search = wrapper.get('form button[type="submit"]')
+    const locate = wrapper.get('form button[type="button"]')
+    await vi.waitFor(() => {
+      expect(searchPlaces).toHaveBeenCalled()
+    })
+    expect(search.text()).toBe(copy.searchBusy)
+    expect(locate.text()).toBe(copy.locateButton)
+    expect(search.attributes('disabled')).toBeDefined()
+    expect(locate.attributes('disabled')).toBeDefined()
+
+    releaseSearch([portoAlegre().place])
+    await flushPromises()
+    expect(search.text()).toBe(copy.searchButton)
+    expect(search.attributes('disabled')).toBeUndefined()
+    expect(locate.attributes('disabled')).toBeUndefined()
   })
 
   it('cena=rain não consulta a API e webgl só liga no valor 0', async () => {
@@ -181,14 +210,29 @@ describe('HomeView', () => {
     searchPlaces.mockResolvedValue([snapshot.place])
     fetchWeather.mockResolvedValueOnce(snapshot)
     const { router, wrapper } = await mountAt('/resultado/Porto%20Alegre')
-    expect(wrapper.text()).toContain('21.2')
+    expect(wrapper.text()).toContain('21,2')
 
     fetchWeather.mockRejectedValueOnce(new WeatherRequestError('HTTP 500'))
     await router.push({ name: 'Resultado', params: { cidade: 'Curitiba' } })
     await flushPromises()
 
     expect(wrapper.text()).toContain(copy.error)
-    expect(wrapper.text()).toContain('21.2')
+    expect(wrapper.text()).toContain('21,2')
+  })
+
+  it('o logo volta à tela inicial sem manter a cidade na URL', async () => {
+    const snapshot = portoAlegre()
+    searchPlaces.mockResolvedValue([snapshot.place])
+    fetchWeather.mockResolvedValue(snapshot)
+    const { router, wrapper } = await mountAt('/resultado/Porto%20Alegre')
+    expect(wrapper.text()).toContain('Porto Alegre')
+
+    await wrapper.get('.masthead button').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.fullPath).toBe('/')
+    expect(wrapper.text()).toContain(copy.idle)
+    expect(wrapper.text()).not.toContain('21,2')
   })
 
   it('localização recusada não coloca coordenadas na rota', async () => {
@@ -208,12 +252,15 @@ describe('HomeView', () => {
 
     try {
       const { router, wrapper } = await mountAt('/')
-      await wrapper.get('button[type="button"]').trigger('click')
+      await wrapper.get('form button[type="button"]').trigger('click')
       await flushPromises()
 
-      expect(router.currentRoute.value.fullPath).toBe('/')
+      expect(router.currentRoute.value.fullPath).toBe('/?geo=1')
+      expect(router.currentRoute.value.fullPath).not.toMatch(/-?\d+\.\d+/)
       expect(fetchWeatherByCoords).not.toHaveBeenCalled()
       expect(wrapper.text()).toContain(copy.locateDenied)
+      expect(wrapper.text()).toContain(copy.github)
+      expect(wrapper.text()).toContain(copy.developedBy)
     } finally {
       if (descriptor != null) {
         Object.defineProperty(navigator, 'geolocation', descriptor)

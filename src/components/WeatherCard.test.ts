@@ -87,7 +87,7 @@ describe('WeatherCard', () => {
       props: { status: 'ready', snapshot: portoAlegre(), errorMessage: null },
     })
 
-    expect(wrapper.text()).toContain('21.2')
+    expect(wrapper.text()).toContain('21,2')
     expect(wrapper.text()).toContain('Porto Alegre')
   })
 

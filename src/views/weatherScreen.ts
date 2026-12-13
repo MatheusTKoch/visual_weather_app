@@ -44,6 +44,14 @@ export interface GeoClient {
 export interface RouteWeatherInput {
   cidade?: string | null
   cena?: string | null
+  geo?: string | null
+}
+
+export interface LocateLocation {
+  name: 'Home'
+  query: {
+    geo: '1'
+  }
 }
 
 export interface ResultLocation {
@@ -59,6 +67,7 @@ export interface WeatherScreen {
   errorMessage: string | null
   loadCity: (name: string) => Promise<void>
   locate: () => Promise<void>
+  reset: () => void
   applyRoute: (input: RouteWeatherInput) => Promise<void>
 }
 
@@ -74,6 +83,10 @@ export function cidadeFromParam(value: unknown): string {
 
 export function forceFallbackFromQuery(value: string | null | undefined): boolean {
   return value === '0'
+}
+
+export function locateLocation(): LocateLocation {
+  return { name: 'Home', query: { geo: '1' } }
 }
 
 export function resultLocation(cidade: string): ResultLocation | null {
@@ -154,6 +167,7 @@ export function createWeatherScreen(
     errorMessage: null,
     loadCity: (name) => loadCity(name),
     locate: () => locate(),
+    reset: () => reset(),
     applyRoute: (input) => applyRoute(input),
   })
 
@@ -234,11 +248,23 @@ export function createWeatherScreen(
     }
   }
 
+  function reset(): void {
+    requestId += 1
+    screen.status = 'idle'
+    screen.snapshot = null
+    screen.errorMessage = null
+  }
+
   async function applyRoute(input: RouteWeatherInput): Promise<void> {
     if (parseSceneOverride(input.cena) != null) {
       requestId += 1
       screen.status = 'idle'
       screen.errorMessage = null
+      return
+    }
+
+    if (input.geo === '1') {
+      await locate()
       return
     }
 

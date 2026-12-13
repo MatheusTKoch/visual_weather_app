@@ -1,6 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { copy } from '@/domain/copy'
+
+const props = defineProps<{
+  busy?: boolean
+}>()
 
 const emit = defineEmits<{
   buscar: [query: string]
@@ -8,24 +12,46 @@ const emit = defineEmits<{
 }>()
 
 const query = ref('')
+const action = ref<'buscar' | 'localizar' | null>(null)
+
+watch(
+  () => props.busy,
+  (busy) => {
+    if (!busy) action.value = null
+  },
+)
+
+function locked(): boolean {
+  return props.busy === true || action.value != null
+}
 
 function submitSearch(): void {
+  if (locked()) return
   const text = query.value.trim()
-  if (text === '') {
-    return
-  }
+  if (text === '') return
+  action.value = 'buscar'
   emit('buscar', text)
+}
+
+function locate(): void {
+  if (locked()) return
+  action.value = 'localizar'
+  emit('localizar')
 }
 </script>
 
 <template>
-  <form class="panel" @submit.prevent="submitSearch">
+  <form class="panel" :aria-busy="locked()" @submit.prevent="submitSearch">
     <label>
       {{ copy.searchLabel }}
       <input v-model="query" type="text" name="cidade" autocomplete="off" />
     </label>
-    <button type="submit">{{ copy.searchButton }}</button>
-    <button type="button" @click="emit('localizar')">{{ copy.locateButton }}</button>
+    <button type="submit" :disabled="locked()">
+      {{ action === 'buscar' ? copy.searchBusy : copy.searchButton }}
+    </button>
+    <button type="button" :disabled="locked()" @click="locate">
+      {{ action === 'localizar' ? copy.locateBusy : copy.locateButton }}
+    </button>
   </form>
 </template>
 
@@ -41,5 +67,10 @@ label {
   display: grid;
   gap: 0.35rem;
   flex: 1 1 14rem;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 </style>
