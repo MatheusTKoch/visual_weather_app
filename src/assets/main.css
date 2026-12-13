@@ -1,29 +1,51 @@
-@import './base.css';
+html,
+body,
+#app {
+  margin: 0;
+  background: transparent;
+}
+
+body {
+  min-height: 100vh;
+  color: #f4f7fb;
+  font-family: system-ui, 'Segoe UI', sans-serif;
+  line-height: 1.45;
+}
 
 #app {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 2rem;
-  font-weight: normal;
+  min-height: 100vh;
 }
 
-
-
-@media (hover: hover) {
-  a:hover {
-    background-color: hsla(160, 100%, 37%, 0.2);
-  }
+.panel {
+  margin: 1rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 1rem;
+  background: rgba(16, 24, 40, 0.62);
+  color: #f4f7fb;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
 }
 
-@media (min-width: 1024px) {
-  body {
-    display: flex;
-    place-items: center;
-  }
+.panel a {
+  color: #d7ebff;
+}
 
-  #app {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    padding: 0 2rem;
-  }
+.panel input,
+.panel button {
+  padding: 0.55rem 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 0.5rem;
+  background: rgba(255, 255, 255, 0.14);
+  color: inherit;
+  font: inherit;
+}
+
+.panel button {
+  cursor: pointer;
+}
+
+.panel input:focus-visible,
+.panel button:focus-visible {
+  outline: 2px solid #d7ebff;
+  outline-offset: 2px;
 }
