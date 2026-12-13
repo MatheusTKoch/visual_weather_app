@@ -10,11 +10,11 @@ export default defineConfig({
   retries: 0,
   reporter: 'list',
   use: {
-    baseURL: 'http://127.0.0.1:4173/weather_app/',
+    baseURL: 'http://127.0.0.1:4173/visual_weather_app/',
   },
   webServer: {
     command: 'npm run build && npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
-    url: 'http://127.0.0.1:4173/weather_app/',
+    url: 'http://127.0.0.1:4173/visual_weather_app/',
     timeout: 120_000,
     reuseExistingServer: false,
   },

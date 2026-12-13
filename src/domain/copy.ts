@@ -12,7 +12,7 @@ export const copy = {
   attribution: 'Dados meteorológicos por Open-Meteo.com (CC BY 4.0).',
   attributionUrl: 'https://open-meteo.com/',
   locateName: 'Localização atual',
-  appName: 'Weather App',
+  appName: 'Visual Weather App',
   homeLabel: 'Voltar ao início',
   github: 'GitHub',
   githubUrl: 'https://github.com/MatheusTKoch/weather_app',

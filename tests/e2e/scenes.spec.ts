@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
 
 for (const scene of scenes) {
   test(`/?cena=${scene} expõe data-scene=${scene}`, async ({ page }) => {
-    // Barra inicial substitui o path do baseURL. A query relativa permanece em /weather_app/.
+    // Barra inicial substitui o path do baseURL. A query relativa permanece em /visual_weather_app/.
     await page.goto(`?cena=${scene}`)
     await expect(page.locator(`[data-scene="${scene}"]`)).toBeVisible()
 

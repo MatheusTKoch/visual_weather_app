@@ -24,7 +24,7 @@ npm run build
 npm run preview
 ```
 
-`npm test` executa a suíte com Vitest. `npm run typecheck` verifica os tipos. `npm run build` gera o site estático na pasta `docs/`, publicada no GitHub Pages com base `/weather_app/`. `npm run preview` serve esse build na máquina local.
+`npm test` executa a suíte com Vitest. `npm run typecheck` verifica os tipos. `npm run build` gera o site estático na pasta `docs/`, publicada no GitHub Pages com base `/visual_weather_app/`. `npm run preview` serve esse build na máquina local.
 
 ## Dados e visual
 
